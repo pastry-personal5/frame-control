@@ -5,6 +5,8 @@ Owner decisions, design decisions, and notable changes for
 
 ## 2026-10-27
 
+- **Change**: A TUI event stream in verbose low now receives lightweight cursor progress for output the server filters. Its reconnect cursor no longer stays behind by as many as 2000 hidden lines, so leaving low cannot replay them as a burst and make terminal input appear stuck; hidden output remains hidden as the user guide promises.
+
 - **Change**: The TUI's live gRPC feed now yields to the shared asyncio loop in bounded event batches, so a buffered replay or a continuously chatty generator cannot starve Textual's keyboard and mouse input processing while burst redraws remain coalesced.
 
 ## 2026-10-20

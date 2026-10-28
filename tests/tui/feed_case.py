@@ -31,7 +31,8 @@ class FeedTestCase(TuiTestCase):
         await pilot.pause()
 
     async def received(self, pilot: Any, sent: list[monitor_pb2.Event]) -> None:
-        """Wait until the feed has received the last of ``sent`` that its open call asked for (none, at verbose low, for run output)."""
+        """Wait until the feed has received the last visible event in ``sent``. Low output may advance the stream's cursor,
+        but changes no visible state for this general helper to await."""
         app = pilot.app
         request = self.server.open_calls[-1].request
         wanted = [event.id for event in sent if request.include_output or event.kind != "run_output"]

@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 # the pane always seeds before applying anything live (attaching and a mid-stream Reset then run the same code).
 FORCE_RESET_ID = 1
 RECONNECT_SECONDS = 2.0
+CURSOR_KIND = "cursor"
 # A ready gRPC iterator does not itself give Textual's input pump a turn. Keep bursts bounded, while batching
 # enough output events that Textual can coalesce their screen refreshes.
 EVENTS_PER_INPUT_YIELD = 32
@@ -58,7 +59,7 @@ class QueueFeed:
 
     @property
     def last_event_id(self) -> int:
-        """The ID of the last event received (never one a subscriber's own filter left out)."""
+        """The resumable cursor: the last event received, or cursor progress past output the server filtered."""
         return self._last_event_id
 
     async def run(self) -> None:
@@ -128,6 +129,8 @@ class QueueFeed:
             await self._reseed(http)
             return
         self._last_event_id = event.id
+        if event.kind == CURSOR_KIND:
+            return
         data = json.loads(event.data_json)
         if event.kind == "forecast_updated":
             self._apply_forecast(data)

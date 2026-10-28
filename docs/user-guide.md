@@ -1166,10 +1166,12 @@ The Activity log says it could not be saved.
 
 - Typing `/verbose medium` while a run is going opens a fresh minute at that moment, so output shows at once. A line
   medium or low hides is never shown later, and `high` shows only the lines that arrive after the switch.
-- Switching into or out of `low` reconnects the TUI to `fc serve` (the Activity log says so). Going back out of low may
-  replay the output that arrived meanwhile as one burst, or, after a very chatty run, reread the running job's state
-  and show `(earlier output not shown)`. `high` and `medium` differ only in what the pane shows, so switching between
-  them reconnects nothing. Without a running server the level still applies and takes effect on the next connection.
+- Switching into or out of `low` reconnects the TUI to `fc serve` (the Activity log says so). Going back out of low
+  starts with the next output line: while low, lightweight cursor updates advance past the output the server filtered,
+  so those hidden lines are never replayed as a burst. After a very chatty run the server may instead be unable to
+  explain the gap at all, in which case the TUI rereads the running job's state and shows `(earlier output not
+  shown)`. `high` and `medium` differ only in what the pane shows, so switching between them reconnects nothing.
+  Without a running server the level still applies and takes effect on the next connection.
 - The Queue list is not affected by the level and stays live.
 
 ### Work status

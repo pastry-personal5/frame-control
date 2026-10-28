@@ -20,6 +20,7 @@ from framecontrol.state.ids import QUEUE_LETTER, parse_typed_id
 
 RESET_KIND = "reset"
 RUN_OUTPUT_KIND = "run_output"
+CURSOR_KIND = "cursor"
 # How often WatchQueueEntry re-reads the entry and re-checks WatchEvents' backlog for more; low-frequency polling
 # a monitoring RPC, not a hot path, and simple to reason about and test.
 POLL_INTERVAL_SECONDS = 0.5
@@ -38,6 +39,7 @@ class MonitorServicer(monitor_pb2_grpc.MonitorServicer):
         # issued by this run) is clamped to it, so the client still receives what follows.
         latest = backlog.latest_id()
         last_id = min(request.last_event_id, latest) if request.last_event_id != 0 else latest
+        last_sent_id = last_id
         loop = asyncio.get_running_loop()
         while True:
             replay = backlog.since(last_id)
@@ -45,12 +47,20 @@ class MonitorServicer(monitor_pb2_grpc.MonitorServicer):
                 # Read before the Reset is sent: the client reloads its state on receiving it, so anything appended
                 # after this read must still be streamed, not skipped by a read made once the client has moved on.
                 last_id = backlog.latest_id()
+                last_sent_id = last_id
                 yield _reset_event()
                 continue
             for event in replay:
                 if _wanted(event, request.include_output):
                     yield _to_proto(event)
+                    last_sent_id = event.id
                 last_id = event.id
+            if last_id > last_sent_id:
+                # include_output=false may have filtered every event since the last one sent. Advance the client's
+                # resumable cursor without sending the output itself, so leaving low mode cannot replay the hidden
+                # lines as a large burst. At most one cursor is sent per poll, not one per output line.
+                yield _cursor_event(last_id)
+                last_sent_id = last_id
             await loop.run_in_executor(None, backlog.wait_for_more, last_id, self._poll_interval)
 
     async def WatchQueueEntry(self, request: monitor_pb2.WatchQueueEntryRequest, context: grpc.aio.ServicerContext) -> AsyncIterator[monitor_pb2.QueueEntrySnapshot]:
@@ -88,6 +98,11 @@ def _without_none(values: dict[str, Any]) -> dict[str, Any]:
 
 def _reset_event() -> monitor_pb2.Event:
     return monitor_pb2.Event(id=0, kind=RESET_KIND, data_json="")
+
+
+def _cursor_event(event_id: int) -> monitor_pb2.Event:
+    # Valid JSON keeps an older client forward-compatible: it already skips unknown event kinds after decoding them.
+    return monitor_pb2.Event(id=event_id, kind=CURSOR_KIND, data_json="{}")
 
 
 def _to_proto(event: BacklogEvent) -> monitor_pb2.Event:

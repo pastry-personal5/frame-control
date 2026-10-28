@@ -126,6 +126,34 @@ class WatchEventsTests(GrpcServiceTestCase, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(event.kind, "run_output")
         call.cancel()
 
+    async def test_filtered_output_advances_the_resumable_cursor_without_being_replayed(self) -> None:
+        first = self.context.event_backlog.append("job_started", {})
+        hidden = self.context.event_backlog.append("run_output", {"text": "hidden"})
+        low = self.stub.WatchEvents(monitor_pb2.WatchEventsRequest(last_event_id=first.id, include_output=False), metadata=self.auth())
+        cursor = await self.read(low)
+        low.cancel()
+        self.assertEqual((cursor.kind, cursor.id, cursor.data_json), ("cursor", hidden.id, "{}"))
+
+        shown = self.context.event_backlog.append("run_output", {"text": "shown"})
+        high = self.stub.WatchEvents(monitor_pb2.WatchEventsRequest(last_event_id=cursor.id, include_output=True), metadata=self.auth())
+        event = await self.read(high)
+        high.cancel()
+        self.assertEqual((event.id, event.kind, json.loads(event.data_json)["text"]), (shown.id, "run_output", "shown"))
+
+    async def test_several_hidden_output_events_seen_in_one_poll_produce_only_one_cursor(self) -> None:
+        first = self.context.event_backlog.append("job_started", {})
+        self.context.event_backlog.append("run_output", {"text": "one"})
+        self.context.event_backlog.append("run_output", {"text": "two"})
+        last_hidden = self.context.event_backlog.append("run_output", {"text": "three"})
+        low = self.stub.WatchEvents(monitor_pb2.WatchEventsRequest(last_event_id=first.id, include_output=False), metadata=self.auth())
+        cursor = await self.read(low)
+        self.assertEqual((cursor.kind, cursor.id), ("cursor", last_hidden.id))
+        # Three hidden lines landed in the backlog before the first poll ever ran, so a cursor per filtered line
+        # (rather than per poll) would have queued two more cursor events (for "one" and "two") already.
+        with self.assertRaises(asyncio.TimeoutError):
+            await self.read(low, timeout=0.2)
+        low.cancel()
+
     async def test_timing_events_arrive_whole_and_in_order_even_without_run_output(self) -> None:
         from framecontrol.jobs.events import StageFinished, StageStarted, TimingFinished, TimingStarted, event_from_dict
         from framecontrol.services.queue_events import QueueEventPublisher

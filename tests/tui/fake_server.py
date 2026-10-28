@@ -2,8 +2,8 @@
 
 ``WatchEvents`` behaves as the real service does where the TUI depends on it: a call opened with ``FORCE_RESET_ID`` (or
 after ``explain_gap`` is turned off) begins with ``Reset``; otherwise the events after ``last_event_id`` are replayed
-first; and ``run_output`` is left out for a call opened with ``include_output=false``, whose own cursor then only
-moves on the events it is sent. Every request the feed opens with is recorded in ``requests``.
+first; and ``run_output`` is replaced by cursor progress for a call opened with ``include_output=false``. Every request
+the feed opens with is recorded in ``requests``.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from framecontrol.server.serializers import delete_report
 from framecontrol.services.history_delete import delete_executions
 from framecontrol.state.ids import EXECUTION_LETTER, parse_typed_id
 from framecontrol.state.store import Store, StoreMode
-from framecontrol.tui.feed import FORCE_RESET_ID
+from framecontrol.tui.feed import CURSOR_KIND, FORCE_RESET_ID
 from framecontrol.tui.generated import monitor_pb2
 
 GRPC_PORT = 18766
@@ -209,9 +209,16 @@ class FakeServer:
         if request.last_event_id == FORCE_RESET_ID or (not self.explain_gap and self.backlog):
             call.queue.put_nowait(monitor_pb2.Event(id=0, kind="reset", data_json=""))
             return call
+        last_sent_id = request.last_event_id
+        last_seen_id = request.last_event_id
         for event in self.backlog:
-            if event.id > request.last_event_id and self._wanted(request, event):
-                call.queue.put_nowait(event)
+            if event.id > request.last_event_id:
+                last_seen_id = event.id
+                if self._wanted(request, event):
+                    call.queue.put_nowait(event)
+                    last_sent_id = event.id
+        if last_seen_id > last_sent_id:
+            call.queue.put_nowait(monitor_pb2.Event(id=last_seen_id, kind=CURSOR_KIND, data_json="{}"))
         return call
 
     @staticmethod
@@ -233,6 +240,8 @@ class FakeServer:
         for call in self.open_calls:
             if self._wanted(call.request, event):
                 call.queue.put_nowait(event)
+            elif event.kind == "run_output":
+                call.queue.put_nowait(monitor_pb2.Event(id=event.id, kind=CURSOR_KIND, data_json="{}"))
         return event
 
     def send_queue_entry(self, queue_id: str, state: str) -> monitor_pb2.Event:

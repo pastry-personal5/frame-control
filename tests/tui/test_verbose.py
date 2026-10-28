@@ -140,7 +140,7 @@ class StreamTests(VerboseTestCase):
         # Every call was cancelled when its stream was replaced or the app ended.
         self.assertEqual(len(self.server.open_calls), 0)
 
-    async def test_a_switch_the_backlog_can_explain_resumes_with_no_reset_and_replays_what_low_filtered(self) -> None:
+    async def test_a_switch_out_of_low_resumes_after_the_output_low_filtered(self) -> None:
         clock = Clock()
         app = self.make_app()
         async with app.run_test(size=(160, 60)) as pilot:
@@ -151,13 +151,14 @@ class StreamTests(VerboseTestCase):
             await pilot.pause()
             queries = self.http_queries()
             await self.push(pilot, run_output("second"), run_output("third"))
+            await self.wait_for(pilot, lambda: app._feed.last_event_id == self.server.backlog[-1].id, "low's cursor progress")
             self.assertEqual(self.pane(app), ["first", LOW_MARKER])
             await self.command(pilot, "/verbose high")
             await self.wait_for(pilot, lambda: len(self.server.requests) == 3, "high")
-            await self.wait_for(pilot, lambda: self.pane(app)[-1] == "third", "the replayed lines")
+            await self.push(pilot, run_output("fourth"))
             pane = self.pane(app)
             self.assertEqual(self.http_queries(), queries)
-        self.assertEqual(pane, ["first", LOW_MARKER, "second", "third"])
+        self.assertEqual(pane, ["first", LOW_MARKER, "fourth"])
 
     async def test_a_switch_the_backlog_cannot_explain_is_a_reset_and_reseeds_the_pane(self) -> None:
         clock = Clock()
