@@ -6,13 +6,13 @@ description = "Long-horizon video generation by autoregressive image-to-video ch
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.141.1",
+    "fastapi>=0.163.2",
     "grpcio>=1.84.0",
     "httpx>=0.28.1",
     "loguru>=0.7.3",
     "mcp>=2.2.0",
     "numpy>=2.5.3",
-    "pillow>=12.3.0",
+    "pillow>=13.0.0",
     "pyobjc-framework-vision>=12.2.2 ; sys_platform == 'darwin'",
     "pyyaml>=6.0.3",
     "textual>=8.2.8",
@@ -36,6 +36,14 @@ dev = [
     "pytest>=8.0,<10",
     "pytest-xdist>=3.6,<4",
     "ruff>=0.5.0",
+]
+
+[tool.uv]
+# Security floors for transitive dependencies.
+constraint-dependencies = [
+    "certifi>=2026.10.19", # GHSA-6q48-6c7w-9gw2
+    "opentelemetry-api>=1.45.2", # CVE-2026-126360
+    "setuptools>=84.1.0", # GHSA-xmj3-9gf7-h52w
 ]
 
 [tool.ruff]

@@ -2,6 +2,10 @@
 
 Owner decisions, design decisions, and notable changes for [Phase 5](README.md). Newest first.
 
+## 2026-12-02
+
+- **Change**: Raise the security minimums for FastAPI (0.163.2), Pillow (13.0.0), certifi (2026.10.19), OpenTelemetry API (1.45.2), and setuptools (84.1.0). Refresh the lockfile with those patched releases.
+
 ## 2026-10-20
 
 - **Design decision** [M01]: The canonical-name migration is typed and boundary-specific. It atomically migrates version-2 state fields and queue duplicates, while explicitly versioned version-1 queue snapshots and immutable timing backups remain readable historical evidence. Timing migration first resolves its journal under the existing lock and atomic-file protocol; restoring an old backup canonicalizes and validates it before activation. This preserves queued work and recovery without turning legacy spellings into accepted new job syntax.
