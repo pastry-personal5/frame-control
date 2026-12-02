@@ -9,6 +9,7 @@ home.
 - [Architecture](architecture.md): current structure and runtime boundaries
 - [Security review, 2026-10-20](security-review-2026-10-20.md): UTM guest threat model, findings, fixes, and pending access decision
 - [Development rules](development-rules.md): change, test, document, and commit
+- [Python compatibility findings](python-compatibility.md) for the version minimum, newer interpreter checks, and wheel availability
 - [Phase 4](phase-4/README.md): TUI improvements, multiple backends, H3 image-to-audio-video, version-2 jobs, stage timing, completion-time forecasts, and their knob files
 - [Phase 5](phase-5/README.md): H3 text-to-audio-video and graph-based metadata
 - [Archived phases](archive/): the finished [Phase 1](archive/phase-1/README.md), [Phase 2](archive/phase-2/README.md), and [Phase 3](archive/phase-3/README.md) (API server, queue, and MCP server; its [open issues](archive/phase-3/open-issues.md)), each with its milestones and changelog
